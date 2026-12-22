@@ -1,11 +1,11 @@
 {
-  "name": "Mes repas (synchro)",
-  "short_name": "Mes repas",
+  "name": "LT Planner",
+  "short_name": "LT Planner",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#16110e",
-  "theme_color": "#c4452e",
+  "background_color": "#fff2d8",
+  "theme_color": "#e8a23a",
   "lang": "fr-CA",
   "icons": [
     {
