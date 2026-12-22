@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root { --bg:#fbf6ee; --card:#fffdf8; --ink:#3a2a20; --muted:#7d6a57; --line:#e9dcc8; --accent:#c4452e; --herb:#4f7d3a; --soft:#f5ead9; --today:#fdf0e6; --disabled:#f3eee6; --danger:#a33; --on-accent:#fff; color-scheme:light; }
-  :root[data-theme="dark"] { --bg:#16110e; --card:#211a15; --ink:#f4ebdf; --muted:#a99a8a; --line:#3a2f27; --accent:#f07a55; --herb:#a9cb8c; --soft:#2d241d; --today:#3a2a1e; --disabled:#241d17; --danger:#f4a090; --on-accent:#1f1410; color-scheme:dark; }
+  :root[data-theme="dark"] { --bg:#101a14; --card:#172219; --ink:#efe9dc; --muted:#a7b5a4; --line:#2b3b2f; --accent:#e0a458; --herb:#9fd18a; --soft:#1f2d22; --today:#263a2b; --disabled:#132017; --danger:#f4a090; --on-accent:#15100a; color-scheme:dark; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
@@ -44,8 +44,12 @@
   .row > * { flex:1 1 140px; }
   .field { margin-bottom:10px; }
   .field > label, .lbl { display:block; font-size:.8rem; color:var(--muted); margin-bottom:4px; }
-  .weekbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
-  .weekbar strong { flex:1; text-align:center; min-width:180px; }
+  .weekbar { display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; margin-bottom:16px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .wk-mid { display:flex; flex-direction:column; align-items:center; gap:2px; min-width:0; text-align:center; }
+  .wk-mid strong { font-size:1rem; white-space:nowrap; }
+  .wk-hint { font-size:.75rem; color:var(--muted); }
+  .wk-today { font-size:.8rem; padding:2px 12px; }
+  .wk-nav { width:40px; height:40px; padding:0; border-radius:50%; font-size:1.3rem; line-height:1; display:inline-flex; align-items:center; justify-content:center; }
   a.ext { color:var(--accent); font-size:.85rem; }
   .foot { margin-top:24px; text-align:center; font-size:.8rem; color:var(--muted); }
 
@@ -54,7 +58,8 @@
   .result { text-align:left; width:100%; }
   .result.create { color:var(--accent); }
   .chips { list-style:none; padding:0; margin:6px 0 0; display:flex; flex-wrap:wrap; gap:6px; }
-  .chip { display:inline-flex; align-items:center; gap:6px; background:var(--soft); border:1px solid var(--line); border-radius:999px; padding:4px 6px 4px 12px; font-size:.9rem; }
+  .chip { display:inline-flex; align-items:center; gap:6px; background:var(--soft); border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:.9rem; }
+  .chip:has(> .chip-x) { padding-right:6px; }
   .chip-x { border:none; background:none; padding:0 4px; font-size:.85rem; color:var(--muted); }
   .filters { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px; }
   .fchip { padding:4px 10px; border-radius:999px; font-size:.85rem; }
@@ -62,6 +67,15 @@
   .lrow { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
   .lrow input { flex:1; }
   .lrow select { width:auto; flex:0 0 auto; }
+  .fpanel { width:100%; display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--card); }
+  .fgroup { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .fgroup > span { font-size:.85rem; color:var(--muted); }
+  .fgroup select { width:auto; min-width:55%; }
+  .tagpal { margin-bottom:10px; }
+  .tagpal-g { font-size:.78rem; color:var(--muted); font-weight:600; margin:10px 0 4px; }
+  .tagpal-row { display:flex; flex-wrap:wrap; gap:6px; }
+  .tagbtn { font-size:.85rem; padding:4px 10px; border-radius:999px; }
+  .tagbtn[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
 
   /* Planificateur (tableau) */
   .ptable { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
@@ -179,6 +193,23 @@
     .card { padding:14px; }
     h2 { font-size:1.3rem; }
   }
+  .tab-ico { width:20px; height:20px; display:block; }
+  .tabs button { display:inline-flex; align-items:center; justify-content:center; padding:8px 12px; }
+  .tabs .tab-txt { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+  /* Recettes v2 : liste compacte, fiche, bouton fixe */
+  .rrow { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .rmain { min-width:0; flex:1; }
+  .rname { font-size:1rem; font-weight:500; }
+  .rrow { cursor:pointer; }
+  .rrow:hover .rname { text-decoration:underline; }
+  .rrow:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:8px; }
+  .points { display:inline-flex; gap:4px; margin-top:4px; }
+  .point { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .jamais { font-size:.75rem; color:var(--muted); border:0.5px solid var(--line); border-radius:999px; padding:2px 8px; white-space:nowrap; flex:0 0 auto; }
+  .fiche h3 { margin:10px 0 4px; font-size:1.25rem; }
+  .fiche-actions { margin-top:18px; }
+  .fab { position:fixed; right:16px; bottom:16px; z-index:5; border-radius:999px; padding:12px 18px; }
 </style>
 </head>
 <body>
@@ -192,12 +223,12 @@
       </div>
     </div>
     <div class="tabs" role="navigation" aria-label="Sections">
-      <button data-view="plan">Planificateur</button>
-      <button data-view="recettes">Recettes</button>
-      <button data-view="desserts">Desserts</button>
-      <button data-view="sauces">Sauces / Marinades</button>
-      <button data-view="resume">Résumé</button>
-      <button data-view="reglages">Réglages</button>
+      <button data-view="plan" aria-label="Planificateur" title="Planificateur"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span class="tab-txt">Planificateur</span></button>
+      <button data-view="recettes" aria-label="Recettes" title="Recettes"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span class="tab-txt">Recettes</span></button>
+      <button data-view="sauces" aria-label="Sauces / Marinades" title="Sauces / Marinades"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg><span class="tab-txt">Sauces / Marinades</span></button>
+      <button data-view="desserts" aria-label="Desserts" title="Desserts"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3M12 8v3M17 8v3"/></svg><span class="tab-txt">Desserts</span></button>
+      <button data-view="resume" aria-label="Résumé" title="Résumé"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg><span class="tab-txt">Résumé</span></button>
+      <button data-view="reglages" aria-label="Réglages" title="Réglages"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg><span class="tab-txt">Réglages</span></button>
     </div>
   </nav>
   <section id="auth" class="card" hidden style="max-width:380px; margin:48px auto;">
@@ -271,6 +302,14 @@
 
   // ---------- étiquettes : groupes fixes, noms modifiables ----------
   const LABEL_GROUPS = ["Type de repas", "Régime", "Temps", "Méthode", "Autre"];
+
+  // Étiquettes de départ, ajoutées une seule fois (ensuite, vous gérez la liste vous-même)
+  const ETIQUETTES_DEPART = {
+    "Type de repas": ["déjeuner", "dîner", "souper", "collation"],
+    "Régime": ["végé", "végane", "sans gluten", "sans lactose", "sans noix"],
+    "Temps": ["rapide", "moins de 30 min", "mijoté"],
+    "Méthode": ["batch", "four", "BBQ", "mijoteuse", "poêle"]
+  };
 
   // ---------- types de recette : seuls les « repas » vont dans le planificateur ----------
   const RECIPE_TYPES = [
@@ -404,6 +443,10 @@
       labels.push({ nom, groupe: LABEL_GROUPS.includes(groupe) ? groupe : "Autre" });
     };
     (Array.isArray(s.labels) ? s.labels : []).forEach(l => addLabel(l && l.nom, l && l.groupe));
+    const dejaAjoutees = !!(s.settings && s.settings.etiquettesDepart);
+    if (!dejaAjoutees) {
+      Object.keys(ETIQUETTES_DEPART).forEach(g => ETIQUETTES_DEPART[g].forEach(n => addLabel(n, g)));
+    }
     recipes.forEach(r => r.tags.forEach(t => addLabel(t, "Autre")));
 
     // Suggestions déjà normalisées, pour lier les choix de la semaine par identifiant
@@ -442,7 +485,7 @@
       recipes,
       labels,
       plans: s.plans && typeof s.plans === "object" ? s.plans : {},
-      settings: Object.assign({ foyer:2, defaultPortions:4 }, s.settings || {}),
+      settings: Object.assign({ foyer:2, defaultPortions:4 }, s.settings || {}, { etiquettesDepart:true }),
       choix,
       achats,
       suggestions
@@ -495,6 +538,9 @@
   let recipeSort = "nom";      // nom | etiquette | portions-asc | portions-desc
   let recipeQuery = "";
   let neverMadeOnly = false;   // filtre « Jamais faites »
+  let filtersOpen = false;     // panneau « Filtres » ouvert ou fermé
+  let recipeOpenId = null;     // recette affichée en pleine page (fiche)
+  const COULEUR_GROUPE = { "Type de repas":"#878787", "Régime":"#1D9E75", "Temps":"#7F77DD", "Méthode":"#D85A30", "Autre":"#B3B3B3" };
   let recipeType = "repas";    // type de la section affichée : repas | dessert | sauce
   const recipeFilter = new Set();
   const openIds = new Set();
@@ -551,6 +597,23 @@
   }
   function sortedRecipes() {
     return state.recipes.filter(r => r.type === "repas").sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  }
+  // Menu du Planificateur : regroupé par régime seulement ; chaque recette est rangée une seule fois
+  function recettesGroupeesPourMenu() {
+    const restantes = sortedRecipes();
+    const dejaRangees = new Set();
+    const sections = [];
+    state.labels.filter(l => l.groupe === "Régime")
+      .sort((a, b) => a.nom.localeCompare(b.nom, "fr"))
+      .forEach(l => {
+        const items = restantes.filter(r => !dejaRangees.has(r.id) && r.tags.includes(l.nom));
+        if (!items.length) return;
+        items.forEach(r => dejaRangees.add(r.id));
+        sections.push({ header: l.nom, recs: items });
+      });
+    const sans = restantes.filter(r => !dejaRangees.has(r.id));
+    if (sans.length) sections.push({ header: "Sans régime", recs: sans });
+    return sections;
   }
   function recipeById(id) { return state.recipes.find(r => r.id === id); }
   function portionsTxt(n) { return n + (n > 1 ? " portions" : " portion"); }
@@ -623,11 +686,16 @@
   function weekBar(rerender) {
     const mon = mondayOf(weekOffset);
     const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+    const decale = weekOffset !== 0;
     return h("div", { class:"weekbar" },
-      h("button", { onclick:() => { weekOffset--; rerender(); } }, "‹ Précédente"),
-      h("strong", { text: `${fmt(mon)} – ${fmt(sun)}` }),
-      h("button", { onclick:() => { weekOffset++; rerender(); } }, "Suivante ›"),
-      weekOffset !== 0 ? h("button", { onclick:() => { weekOffset = 0; rerender(); } }, "Cette semaine") : null
+      h("button", { class:"wk-nav", title:"Semaine précédente", "aria-label":"Semaine précédente", onclick:() => { weekOffset--; rerender(); } }, "‹"),
+      h("div", { class:"wk-mid" },
+        h("strong", { text: `${fmt(mon)} – ${fmt(sun)}` }),
+        decale
+          ? h("button", { class:"wk-today", onclick:() => { weekOffset = 0; rerender(); } }, "Revenir à cette semaine")
+          : h("span", { class:"wk-hint", text:"Semaine en cours" })
+      ),
+      h("button", { class:"wk-nav", title:"Semaine suivante", "aria-label":"Semaine suivante", onclick:() => { weekOffset++; rerender(); } }, "›")
     );
   }
 
@@ -718,7 +786,7 @@
     const r = cur && recipeById(cur.r);
 
     const sel = h("select", { "aria-label":DAYS[i] + " " + m.label }, h("option", { value:"", text:"— Rien —" }));
-    sortedRecipes().forEach(x => sel.append(h("option", { value:x.id, text:x.name })));
+    recettesGroupeesPourMenu().forEach(sec => sel.append(h("optgroup", { label:sec.header }, ...sec.recs.map(x => h("option", { value:x.id, text:x.name })))));
     sel.value = r ? r.id : "";
 
     const port = h("input", { type:"number", min:"1", max:"99", title:"Portions", "aria-label":"Portions, " + DAYS[i] + " " + m.label, class:"pport" });
@@ -994,6 +1062,7 @@
           const i = tags.indexOf(t);
           if (i > -1) tags.splice(i, 1);
           drawChips();
+          drawPalette();
           drawResults();
         });
         chips.append(h("span", { class:"chip" }, t, x));
@@ -1004,8 +1073,34 @@
       if (!tags.includes(nom)) tags.push(nom);
       input.value = "";
       drawChips();
+      drawPalette();
       drawResults();
       input.focus();
+    };
+
+    // Toutes les étiquettes, par groupe, en boutons à cliquer : rien à taper
+    const palette = h("div", { class:"tagpal" });
+    const drawPalette = () => {
+      palette.textContent = "";
+      LABEL_GROUPS.forEach(g => {
+        const items = labelsSorted().filter(l => l.groupe === g);
+        if (!items.length) return;
+        palette.append(h("div", { class:"tagpal-g", text:g }));
+        const row = h("div", { class:"tagpal-row" });
+        items.forEach(l => {
+          const on = tags.includes(l.nom);
+          const b = h("button", { class:"tagbtn", "aria-pressed": on ? "true" : "false", text:l.nom });
+          b.addEventListener("click", () => {
+            const i = tags.indexOf(l.nom);
+            if (i > -1) tags.splice(i, 1); else tags.push(l.nom);
+            drawChips();
+            drawPalette();
+            drawResults();
+          });
+          row.append(b);
+        });
+        palette.append(row);
+      });
     };
 
     const drawResults = () => {
@@ -1042,7 +1137,8 @@
     });
 
     drawChips();
-    return h("div", { class:"daypick" }, input, results, chips);
+    drawPalette();
+    return h("div", { class:"daypick" }, palette, input, results, chips);
   }
 
   // Trie la liste des recettes selon le mode choisi
@@ -1059,6 +1155,7 @@
         return ta.localeCompare(tb, "fr") || byName(a, b);
       });
     }
+    if (mode === "jamais") return arr.sort((a, b) => Number(a.faite) - Number(b.faite) || byName(a, b));
     if (mode === "portions-asc") return arr.sort((a, b) => a.portions - b.portions || byName(a, b));
     if (mode === "portions-desc") return arr.sort((a, b) => b.portions - a.portions || byName(a, b));
     return arr.sort(byName);
@@ -1066,6 +1163,28 @@
 
   // Recherche insensible aux accents et à la casse
   function fold(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+
+  // Tri par régime : une section par étiquette de régime ; chaque recette est rangée une seule fois
+  function entreesParEtiquette(list) {
+    const byName = (a, b) => a.name.localeCompare(b.name, "fr");
+    const dejaRangees = new Set();
+    const entrees = [];
+    state.labels.filter(l => l.groupe === "Régime")
+      .sort((a, b) => a.nom.localeCompare(b.nom, "fr"))
+      .forEach(l => {
+        const items = list.filter(r => !dejaRangees.has(r.id) && r.tags.includes(l.nom)).sort(byName);
+        if (!items.length) return;
+        items.forEach(r => dejaRangees.add(r.id));
+        entrees.push({ header: l.nom });
+        items.forEach(r => entrees.push({ r }));
+      });
+    const sans = list.filter(r => !dejaRangees.has(r.id)).sort(byName);
+    if (sans.length) {
+      entrees.push({ header: "Sans régime" });
+      sans.forEach(r => entrees.push({ r }));
+    }
+    return entrees;
+  }
 
   // Remplit la liste des recettes selon la recherche, les étiquettes et le tri
   function fillRecipeList(box) {
@@ -1089,83 +1208,23 @@
       return;
     }
 
-    let lastKey = null;
-    sortRecipes(filtered, recipeSort).forEach(r => {
-      if (recipeSort === "etiquette") {
-        const label = r.tags[0] || "Sans étiquette";
-        const key = label.toLowerCase();
-        if (key !== lastKey) { box.append(h("div", { class:"group", text:label })); lastKey = key; }
-      }
+    const entries = recipeSort === "etiquette"
+      ? entreesParEtiquette(filtered)
+      : sortRecipes(filtered, recipeSort).map(r => ({ r }));
+    entries.forEach(e => {
+      if (e.header) { box.append(h("div", { class:"group", text:e.header })); return; }
+      const r = e.r;
 
-      const open = openIds.has(r.id);
-      const nameBtn = h("button", { class:"linkname", "aria-expanded":String(open), onclick:() => {
-        if (open) openIds.delete(r.id); else openIds.add(r.id);
-        fillRecipeList(box);
-      } }, (open ? "▾ " : "▸ ") + r.name);
-
-      const cuissons = r.faite ? "Déjà faite" : "Jamais faite";
-      const meta = [portionsTxt(r.portions), r.minutes ? r.minutes + " min" : "", cuissons].filter(Boolean).join(" · ");
-      const tagsLine = r.tags.length ? h("div", { class:"chips" }, r.tags.map(t => h("span", { class:"chip", text:t }))) : null;
-      const link = r.link ? h("a", { class:"ext", href:r.link, target:"_blank", rel:"noopener noreferrer" }, "Ouvrir la recette ↗") : null;
-
-      const scale = recipeScale.get(r.id) || 1;
-      const scaleBar = h("div", { class:"scale" },
-        h("span", { class:"muted", text:"Quantités :" }),
-        SCALE_OPTIONS.map(([f, lbl]) => h("button", {
-          class: f === scale ? "primary" : "",
-          "aria-pressed": String(f === scale),
-          "aria-label": "Multiplier les quantités par " + lbl,
-          onclick:() => { recipeScale.set(r.id, f); fillRecipeList(box); }
-        }, "×" + lbl)),
-        scale !== 1 ? h("span", { class:"muted", text:"Soit " + portionsTxt(r.portions * scale) + " (temps et contenants inchangés)" }) : null
-      );
-
-      const detail = open
-        ? h("div", { class:"detail" },
-            scaleBar,
-            r.ingredients.length
-              ? r.ingredients.map(sec => h("div", { class:"secblock" },
-                  sec.nom ? h("div", { class:"secname", text:sec.nom }) : null,
-                  h("ul", { class:"ing" }, sec.items.map(x => h("li", { text:fmtIngredient(scaleIng(x, scale)) })))
-                ))
-              : h("p", { class:"muted", text:"Aucun ingrédient inscrit." }),
-            r.instructions.length
-              ? h("div", { class:"instr" },
-                  h("div", { class:"secname", text:"Instructions" }),
-                  h("p", { class:"muted", style:"margin:2px 0 0; font-size:.8rem", text:"Touchez une étape pour la cocher." }),
-                  r.instructions.map((sec, si) => h("div", { class:"secblock" },
-                    sec.nom ? h("div", { class:"subname", text:sec.nom }) : null,
-                    h("ol", { class:"steps" }, sec.etapes.map((t, ti) => {
-                      const key = `${r.id}|${si}|${ti}`;
-                      const li = h("li", { class:"step" + (doneSteps.has(key) ? " done" : ""), text:t });
-                      li.addEventListener("click", () => {
-                        if (doneSteps.has(key)) doneSteps.delete(key); else doneSteps.add(key);
-                        fillRecipeList(box);
-                      });
-                      return li;
-                    }))
-                  ))
-                )
-              : null
-          )
-        : null;
-
-      const actions = h("div", { class:"item-actions" },
-        h("button", { onclick:() => { editingId = r.id; draft = null; render(); window.scrollTo(0, 0); } }, "Modifier"),
-        h("button", { title:"Créer une copie de cette recette", onclick:() => duplicateRecipe(r) }, "Dupliquer"),
-        h("label", { class:"ck", title:"Cocher si vous avez déjà cuisiné cette recette" },
-          h("input", { type:"checkbox", ...(r.faite ? { checked: "" } : {}), onchange:(e) => { r.faite = e.target.checked; save(); fillRecipeList(box); } }),
-          " Déjà faite"
+      const meta = [portionsTxt(r.portions), r.minutes ? r.minutes + " min" : ""].filter(Boolean).join(" · ");
+      const ouvrir = () => { recipeOpenId = r.id; render(); window.scrollTo(0, 0); };
+      box.append(h("div", { class:"rrow", role:"button", tabindex:"0", "aria-label":"Ouvrir " + r.name, onclick:ouvrir,
+          onkeydown:(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrir(); } } },
+        h("div", { class:"rmain" },
+          h("div", { class:"rname", text:r.name }),
+          h("div", { class:"muted", text:meta }),
+          r.tags.length ? h("div", { class:"chips" }, r.tags.map(t => h("span", { class:"chip", text:t }))) : null
         ),
-        confirmButton("Supprimer", "Confirmer", () => deleteRecipe(r.id), "danger")
-      );
-
-      box.append(h("div", { class:"item-block" },
-        h("div", { class:"item" },
-          h("div", {}, nameBtn, h("div", { class:"muted", text:meta }), tagsLine, link),
-          actions
-        ),
-        detail
+        r.faite ? null : h("span", { class:"jamais", text:"Jamais faite" })
       ));
     });
   }
@@ -1284,7 +1343,66 @@
     return card;
   }
 
+  // Fiche d'une recette, en pleine page
+  function ficheRecette(r) {
+    const scale = recipeScale.get(r.id) || 1;
+    const scaleBar = h("div", { class:"scale" },
+      h("span", { class:"muted", text:"Quantités :" }),
+      SCALE_OPTIONS.map(([f, lbl]) => h("button", {
+        class: f === scale ? "primary" : "",
+        "aria-pressed": String(f === scale),
+        "aria-label": "Multiplier les quantités par " + lbl,
+        onclick:() => { recipeScale.set(r.id, f); render(); }
+      }, "×" + lbl)),
+      scale !== 1 ? h("span", { class:"muted", text:"Soit " + portionsTxt(r.portions * scale) + " (temps et contenants inchangés)" }) : null
+    );
+    const ingr = r.ingredients.length
+      ? r.ingredients.map(sec => h("div", { class:"secblock" },
+          sec.nom ? h("div", { class:"secname", text:sec.nom }) : null,
+          h("ul", { class:"ing" }, sec.items.map(x => h("li", { text:fmtIngredient(scaleIng(x, scale)) })))
+        ))
+      : h("p", { class:"muted", text:"Aucun ingrédient inscrit." });
+    const instr = r.instructions.length
+      ? h("div", { class:"instr" },
+          h("div", { class:"secname", text:"Instructions" }),
+          h("p", { class:"muted", style:"margin:2px 0 0; font-size:.8rem", text:"Touchez une étape pour la cocher." }),
+          r.instructions.map((sec, si) => h("div", { class:"secblock" },
+            sec.nom ? h("div", { class:"subname", text:sec.nom }) : null,
+            h("ol", { class:"steps" }, sec.etapes.map((t, ti) => {
+              const key = `${r.id}|${si}|${ti}`;
+              const li = h("li", { class:"step" + (doneSteps.has(key) ? " done" : ""), text:t });
+              li.addEventListener("click", () => {
+                if (doneSteps.has(key)) doneSteps.delete(key); else doneSteps.add(key);
+                render();
+              });
+              return li;
+            }))
+          ))
+        )
+      : null;
+    const tags = r.tags.length ? h("div", { class:"chips" }, r.tags.map(t => h("span", { class:"chip", text:t }))) : null;
+    const link = r.link ? h("a", { class:"ext", href:r.link, target:"_blank", rel:"noopener noreferrer" }, "Ouvrir la recette ↗") : null;
+    const meta = [portionsTxt(r.portions), r.minutes ? r.minutes + " min" : "", r.faite ? "Faite" : "Jamais faite"].filter(Boolean).join(" · ");
+    return h("div", { class:"fiche" },
+      h("button", { class:"linkname", onclick:() => { recipeOpenId = null; render(); window.scrollTo(0, 0); } }, "‹ Retour aux recettes"),
+      h("h3", { text:r.name }),
+      h("div", { class:"muted", text:meta }),
+      tags, link, scaleBar, ingr, instr,
+      h("div", { class:"item-actions fiche-actions" },
+        h("button", { class:"primary", onclick:() => { editingId = r.id; draft = null; recipeOpenId = null; render(); window.scrollTo(0, 0); } }, "Modifier"),
+        h("button", { onclick:() => { r.faite = !r.faite; save(); render(); } }, r.faite ? "Marquer à faire" : "Marquer faite"),
+        h("button", { title:"Créer une copie de cette recette", onclick:() => duplicateRecipe(r) }, "Dupliquer"),
+        confirmButton("Supprimer", "Confirmer", () => { recipeOpenId = null; deleteRecipe(r.id); }, "danger")
+      )
+    );
+  }
+
   function recipeListSection() {
+    if (recipeOpenId) {
+      const ouverte = recipeById(recipeOpenId);
+      if (ouverte && ouverte.type === recipeType) return ficheRecette(ouverte);
+      recipeOpenId = null;
+    }
     const wrap = h("div");
     const search = h("input", { type:"search", placeholder:"Rechercher une recette, un ingrédient ou une étiquette…", "aria-label":"Rechercher une recette" });
     search.value = recipeQuery;
@@ -1293,29 +1411,58 @@
 
     const sortSel = h("select", { "aria-label":"Trier les recettes", style:"width:auto; flex:0 0 auto" },
       h("option", { value:"nom", text:"Nom (A → Z)" }),
-      h("option", { value:"etiquette", text:"Étiquette" }),
+      h("option", { value:"jamais", text:"Jamais faites d'abord" }),
+      h("option", { value:"etiquette", text:"Régime" }),
       h("option", { value:"portions-asc", text:"Portions (croissant)" }),
       h("option", { value:"portions-desc", text:"Portions (décroissant)" })
     );
     sortSel.value = recipeSort;
 
+    // Un seul bouton « Filtres » ; le panneau montre un menu par groupe, pas toutes les étiquettes
     const drawFilters = () => {
       filterBox.textContent = "";
+      const used = labelsSorted().filter(l => state.recipes.some(r => r.type === recipeType && r.tags.includes(l.nom)));
+      const actifs = recipeFilter.size + (neverMadeOnly ? 1 : 0);
+      const bouton = h("button", { class:"fchip" + (actifs ? " on" : ""), "aria-expanded":String(filtersOpen),
+        text: "Filtres" + (actifs ? ` (${actifs})` : "") });
+      bouton.addEventListener("click", () => { filtersOpen = !filtersOpen; drawFilters(); });
+      filterBox.append(bouton);
+      [...recipeFilter].forEach(t => filterBox.append(h("button", { class:"fchip on", title:"Retirer ce filtre",
+        onclick:() => { recipeFilter.delete(t); drawFilters(); fillRecipeList(listBox); } }, t + " ✕")));
+      if (neverMadeOnly) filterBox.append(h("button", { class:"fchip on", title:"Retirer ce filtre",
+        onclick:() => { neverMadeOnly = false; drawFilters(); fillRecipeList(listBox); } }, "Jamais faites ✕"));
+      if (!filtersOpen) return;
+
+      const panel = h("div", { class:"fpanel" });
       const never = h("button", { class:"fchip" + (neverMadeOnly ? " on" : ""), "aria-pressed":String(neverMadeOnly), text:"Jamais faites" });
       never.addEventListener("click", () => { neverMadeOnly = !neverMadeOnly; drawFilters(); fillRecipeList(listBox); });
-      filterBox.append(never);
-      labelsSorted()
-        .filter(l => state.recipes.some(r => r.type === recipeType && r.tags.includes(l.nom)))
-        .forEach(l => {
-          const on = recipeFilter.has(l.nom);
-          const b = h("button", { class:"fchip" + (on ? " on" : ""), "aria-pressed":String(on), text:l.nom });
-          b.addEventListener("click", () => {
-            if (on) recipeFilter.delete(l.nom); else recipeFilter.add(l.nom);
-            drawFilters();
-            fillRecipeList(listBox);
-          });
-          filterBox.append(b);
+      panel.append(h("div", { class:"fgroup" }, h("span", { text:"Statut" }), never));
+
+      LABEL_GROUPS.forEach(g => {
+        const opts = used.filter(l => l.groupe === g);
+        if (!opts.length) return;
+        const sel = h("select", { "aria-label":"Filtrer par " + g },
+          h("option", { value:"", text:"Tous" }),
+          ...opts.map(l => h("option", { value:l.nom, text:l.nom })));
+        const current = opts.find(l => recipeFilter.has(l.nom));
+        sel.value = current ? current.nom : "";
+        sel.addEventListener("change", () => {
+          opts.forEach(l => recipeFilter.delete(l.nom));
+          if (sel.value) recipeFilter.add(sel.value);
+          drawFilters();
+          fillRecipeList(listBox);
         });
+        panel.append(h("div", { class:"fgroup" }, h("span", { text:g }), sel));
+      });
+
+      const effacer = h("button", { onclick:() => {
+        recipeFilter.clear();
+        neverMadeOnly = false;
+        drawFilters();
+        fillRecipeList(listBox);
+      } }, "Effacer les filtres");
+      panel.append(h("div", { style:"text-align:right" }, effacer));
+      filterBox.append(panel);
     };
 
     search.addEventListener("input", () => { recipeQuery = search.value; fillRecipeList(listBox); });
@@ -1324,18 +1471,22 @@
     drawFilters();
     fillRecipeList(listBox);
 
+    const typedAll = state.recipes.filter(r => r.type === recipeType);
+    const nonFaites = typedAll.filter(r => !r.faite).length;
+    const resume = `${typedAll.length} recette${typedAll.length > 1 ? "s" : ""} · ${nonFaites} jamais faite${nonFaites > 1 ? "s" : ""}`;
     wrap.append(
       h("div", { class:"row", style:"align-items:center; margin:0 0 10px" }, search),
       filterBox,
       h("div", { class:"row", style:"align-items:center; margin:4px 0 10px" },
         h("span", { class:"muted", style:"flex:0 0 auto", text:"Trier par :" }), sortSel),
+      h("p", { class:"muted", style:"margin:0 0 8px", text:resume }),
       listBox
     );
     return wrap;
   }
 
   function renderRecettes(type) {
-    if (recipeType !== type) { recipeFilter.clear(); recipeQuery = ""; neverMadeOnly = false; }
+    if (recipeType !== type) { recipeFilter.clear(); recipeQuery = ""; neverMadeOnly = false; recipeOpenId = null; }
     recipeType = type;
     const editing = recipeById(editingId);
     if (!draft) {
@@ -1365,9 +1516,9 @@
     main.append(h("h2", { text: RECIPE_TYPES.find(t => t.id === type).title }));
     if (editing || formOpen) {
       main.append(recipeForm(editing));
-    } else {
+    } else if (!recipeOpenId) {
       main.append(h("div", { style:"margin-bottom:16px" },
-        h("button", { class:"primary", onclick:() => { formOpen = true; render(); } }, "+ Ajouter une recette")));
+        h("button", { class:"primary fab", onclick:() => { formOpen = true; render(); } }, "+ Recette")));
     }
     main.append(recipeListSection());
   }
@@ -1503,33 +1654,41 @@
       render();
     }, "danger");
 
-    return h("div", { class:"lrow" }, nomI, gSel, del);
+    const n = state.recipes.filter(r => r.tags.includes(l.nom)).length;
+    const compte = h("span", { class:"muted", style:"font-size:.8rem; white-space:nowrap", text: n + (n > 1 ? " recettes" : " recette") });
+    return h("div", { class:"lrow" }, nomI, gSel, compte, del);
+  }
+
+  function labelExists(nom) {
+    return state.labels.some(l => l.nom.toLowerCase() === nom.toLowerCase());
+  }
+
+  function addLabelTo(nom, groupe) {
+    state.labels.push({ nom, groupe });
+    save();
+    render();
   }
 
   function labelsCard() {
     const card = h("div", { class:"card" },
       h("h3", { text:"Étiquettes" }),
-      h("p", { class:"muted", text:"Rangez vos étiquettes par groupe. Renommer une étiquette la change dans toutes les recettes." })
+      h("p", { class:"muted", text:"Les étiquettes de départ sont déjà ajoutées : supprimez celles qui ne vous servent pas. Renommer une étiquette la change dans toutes les recettes." })
     );
-    LABEL_GROUPS.forEach(g => {
-      const items = state.labels.filter(l => l.groupe === g).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
-      if (!items.length) return;
-      card.append(h("div", { class:"group", text:g }));
-      items.forEach(l => card.append(labelRow(l)));
-    });
 
-    const newI = h("input", { type:"text", placeholder:"Nouvelle étiquette", "aria-label":"Nouvelle étiquette" });
-    const newG = h("select", { "aria-label":"Groupe" }, ...LABEL_GROUPS.map(g => h("option", { value:g, text:g })));
-    newG.value = "Autre";
-    const addBtn = h("button", { class:"primary", onclick:() => {
-      const nom = newI.value.trim();
-      if (!nom) { flash("Écrivez un nom d'étiquette"); return; }
-      if (state.labels.some(l => l.nom.toLowerCase() === nom.toLowerCase())) { flash("Cette étiquette existe déjà"); return; }
-      state.labels.push({ nom, groupe: newG.value });
-      save();
-      render();
-    } }, "Ajouter");
-    card.append(h("div", { class:"row", style:"margin-top:12px" }, newI, newG, addBtn));
+    LABEL_GROUPS.forEach(g => {
+      card.append(h("div", { class:"group", text:g }));
+      const items = state.labels.filter(l => l.groupe === g).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+      items.forEach(l => card.append(labelRow(l)));
+
+      const newI = h("input", { type:"text", placeholder:"Autre dans " + g.toLowerCase(), "aria-label":"Nouvelle étiquette dans " + g });
+      const addBtn = h("button", { onclick:() => {
+        const nom = newI.value.trim();
+        if (!nom) { flash("Écrivez un nom d'étiquette"); return; }
+        if (labelExists(nom)) { flash("Cette étiquette existe déjà"); return; }
+        addLabelTo(nom, g);
+      } }, "Ajouter");
+      card.append(h("div", { class:"row", style:"margin:6px 0 10px" }, newI, addBtn));
+    });
     return card;
   }
 
