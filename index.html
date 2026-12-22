@@ -224,6 +224,19 @@
   .retour { display:inline-flex; align-items:center; gap:6px; padding:6px 14px 6px 8px; border-radius:999px; font-size:.95rem; font-weight:500; color:var(--accent); border-color:var(--accent); margin:0 0 8px; }
   .retour:hover { background:var(--soft); }
   .retour-ico { font-size:1.4rem; line-height:1; font-weight:700; }
+  .ingli { list-style:none; display:flex; align-items:center; gap:10px; padding:6px 8px; margin:0 -8px; border-radius:8px; cursor:pointer; }
+  .ingli::before { content:""; flex:0 0 auto; width:18px; height:18px; border:2px solid var(--muted); border-radius:5px; }
+  .ingli:hover { background:var(--soft); }
+  .ingli.done { color:var(--muted); text-decoration:line-through; }
+  .ingli.done::before { background:var(--herb); border-color:var(--herb); }
+  .jour { padding:10px 0; border-bottom:1px solid var(--line); }
+  .jour:last-child { border-bottom:none; }
+  .jour.today { background:var(--today); border-radius:10px; padding:10px 12px; margin:6px -12px; border-bottom-color:transparent; }
+  .jour-titre { display:flex; align-items:baseline; gap:8px; margin-bottom:6px; }
+  .jour-titre strong { font-size:1rem; }
+  .jour-repas { display:grid; grid-template-columns:64px 1fr; gap:8px; align-items:baseline; padding:3px 0; }
+  .jour-lbl { font-size:.85rem; }
+  .ing-recette { margin:16px 0 6px; font-size:1rem; font-weight:600; color:var(--ink); }
 </style>
 </head>
 <body>
@@ -315,14 +328,15 @@
   const LEGACY_KEYS = Object.keys(LEGACY).sort((a, b) => b.length - a.length);
 
   // ---------- étiquettes : groupes fixes, noms modifiables ----------
-  const LABEL_GROUPS = ["Type de repas", "Régime", "Temps", "Méthode", "Autre"];
+  const LABEL_GROUPS = ["Type de repas", "Régime", "Temps", "Méthode", "Protéines", "Autre"];
 
   // Étiquettes de départ, ajoutées une seule fois (ensuite, vous gérez la liste vous-même)
   const ETIQUETTES_DEPART = {
     "Type de repas": ["déjeuner", "dîner", "souper", "collation"],
     "Régime": ["végé", "végane", "sans gluten", "sans lactose", "sans noix"],
     "Temps": ["rapide", "moins de 30 min", "mijoté"],
-    "Méthode": ["batch", "four", "BBQ", "mijoteuse", "poêle"]
+    "Méthode": ["batch", "four", "BBQ", "mijoteuse", "poêle"],
+    "Protéines": ["poulet", "bœuf", "porc", "poisson", "crevettes", "tofu", "œufs", "légumineuses"]
   };
 
   // ---------- types de recette : seuls les « repas » vont dans le planificateur ----------
@@ -457,10 +471,14 @@
       labels.push({ nom, groupe: LABEL_GROUPS.includes(groupe) ? groupe : "Autre" });
     };
     (Array.isArray(s.labels) ? s.labels : []).forEach(l => addLabel(l && l.nom, l && l.groupe));
-    const dejaAjoutees = !!(s.settings && s.settings.etiquettesDepart);
-    if (!dejaAjoutees) {
-      Object.keys(ETIQUETTES_DEPART).forEach(g => ETIQUETTES_DEPART[g].forEach(n => addLabel(n, g)));
-    }
+    // Étiquettes de départ : seulement les groupes pas encore ajoutés (les étiquettes supprimées ne reviennent pas)
+    const ajoutes = s.settings && Array.isArray(s.settings.etiquettesAjoutees)
+      ? s.settings.etiquettesAjoutees
+      : (s.settings && s.settings.etiquettesDepart ? ["Type de repas", "Régime", "Temps", "Méthode"] : []);
+    Object.keys(ETIQUETTES_DEPART).forEach(g => {
+      if (ajoutes.includes(g)) return;
+      ETIQUETTES_DEPART[g].forEach(n => addLabel(n, g));
+    });
     recipes.forEach(r => r.tags.forEach(t => addLabel(t, "Autre")));
 
     // Suggestions déjà normalisées, pour lier les choix de la semaine par identifiant
@@ -499,7 +517,7 @@
       recipes,
       labels,
       plans: s.plans && typeof s.plans === "object" ? s.plans : {},
-      settings: Object.assign({ foyer:2, defaultPortions:4 }, s.settings || {}, { etiquettesDepart:true }),
+      settings: Object.assign({ foyer:2, defaultPortions:4 }, s.settings || {}, { etiquettesDepart:true, etiquettesAjoutees: Object.keys(ETIQUETTES_DEPART) }),
       choix,
       achats,
       suggestions
@@ -554,6 +572,7 @@
   let neverMadeOnly = false;   // filtre « Jamais faites »
   let filtersOpen = false;     // panneau « Filtres » ouvert ou fermé
   let recipeOpenId = null;     // recette affichée en pleine page (fiche)
+  const doneIngs = new Set();  // ingrédients cochés (en mémoire, comme les étapes)
   const COULEUR_GROUPE = { "Type de repas":"#878787", "Régime":"#1D9E75", "Temps":"#7F77DD", "Méthode":"#D85A30", "Autre":"#B3B3B3" };
   let recipeType = "repas";    // type de la section affichée : repas | dessert | sauce
   const recipeFilter = new Set();
@@ -714,12 +733,12 @@
   }
 
   // ---------- regroupement des ingrédients de la semaine ----------
-  function aggregateIngredients(wk) {
+  function aggregateIngredients(wk, onlyId = null) {
     const week = state.plans[wk] || {};
     const map = new Map();
     Object.values(week).forEach(v => {
       const r = recipeById(v.r);
-      if (!r) return;
+      if (!r || (onlyId && r.id !== onlyId)) return;
       const factor = v.p / r.portions;
       r.ingredients.forEach(sec => sec.items.forEach(ing => {
         const info = UNIT_BY_ID[ing.u];
@@ -1371,9 +1390,17 @@
       scale !== 1 ? h("span", { class:"muted", text:"Soit " + portionsTxt(r.portions * scale) + " (temps et contenants inchangés)" }) : null
     );
     const ingr = r.ingredients.length
-      ? r.ingredients.map(sec => h("div", { class:"secblock" },
+      ? r.ingredients.map((sec, si) => h("div", { class:"secblock" },
           sec.nom ? h("div", { class:"secname", text:sec.nom }) : null,
-          h("ul", { class:"ing" }, sec.items.map(x => h("li", { text:fmtIngredient(scaleIng(x, scale)) })))
+          h("ul", { class:"ing" }, sec.items.map((x, ii) => {
+            const key = `ing|${r.id}|${si}|${ii}`;
+            const coche = doneIngs.has(key);
+            const li = h("li", { class:"ingli" + (coche ? " done" : ""), role:"checkbox", tabindex:"0", "aria-checked":String(coche), text:fmtIngredient(scaleIng(x, scale)) });
+            const bascule = () => { if (doneIngs.has(key)) doneIngs.delete(key); else doneIngs.add(key); render(); };
+            li.addEventListener("click", bascule);
+            li.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); bascule(); } });
+            return li;
+          }))
         ))
       : h("p", { class:"muted", text:"Aucun ingrédient inscrit." });
     const instr = r.instructions.length
@@ -1571,37 +1598,42 @@
     if (!ing.length) {
       ingCard.append(h("p", { class:"muted", text:"Aucun ingrédient à afficher. Planifiez des repas dont la recette a des ingrédients." }));
     } else {
-      const tbody = h("tbody");
       const bought = state.achats[wk] || {};
       const doneCount = ing.filter(r => bought[r.key]).length;
       ingCard.append(h("p", { class:"muted", text:`${doneCount} sur ${ing.length} achetés` }));
-      ing.forEach(row => {
-        const cb = h("input", { type:"checkbox", "aria-label":"Acheté : " + row.name });
-        cb.checked = !!bought[row.key];
-        cb.addEventListener("change", () => {
-          const w = state.achats[wk] || (state.achats[wk] = {});
-          if (cb.checked) w[row.key] = true; else delete w[row.key];
-          if (!Object.keys(w).length) delete state.achats[wk];
-          save();
-          render();
+      const ids = [...new Set(Object.values(state.plans[wk] || {}).map(v => v.r))];
+      const recettesSemaine = ids.map(recipeById).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+      recettesSemaine.forEach(rec => {
+        const rows = aggregateIngredients(wk, rec.id);
+        if (!rows.length) return;
+        const tbody = h("tbody");
+        rows.forEach(row => {
+          const cb = h("input", { type:"checkbox", "aria-label":"Acheté : " + row.name });
+          cb.checked = !!bought[row.key];
+          cb.addEventListener("change", () => {
+            const w = state.achats[wk] || (state.achats[wk] = {});
+            if (cb.checked) w[row.key] = true; else delete w[row.key];
+            if (!Object.keys(w).length) delete state.achats[wk];
+            save();
+            render();
+          });
+          tbody.append(h("tr", { class: cb.checked ? "bought" : "" },
+            h("td", {}, cb),
+            h("td", { text:row.name }),
+            h("td", { class:"num", text: row.display.q }),
+            h("td", { text: row.display.unit || "—" })
+          ));
         });
-        tbody.append(h("tr", { class: cb.checked ? "bought" : "" },
-          h("td", {}, cb),
-          h("td", { text:row.name }),
-          h("td", { class:"num", text: row.display.q }),
-          h("td", { text: row.display.unit || "—" }),
-          h("td", { class:"muted", text:[...row.recipes].join(", ") })
-        ));
+        ingCard.append(h("h4", { class:"ing-recette", text:rec.name }),
+          h("div", { class:"tablewrap" },
+            h("table", { class:"itable" },
+              h("thead", {}, h("tr", {},
+                h("th", { text:"Acheté" }), h("th", { text:"Ingrédient" }), h("th", { text:"Quantité" }), h("th", { text:"Unité" })
+              )),
+              tbody
+            )
+          ));
       });
-      ingCard.append(h("div", { class:"tablewrap" },
-        h("table", { class:"itable" },
-          h("thead", {}, h("tr", {},
-            h("th", { text:"Acheté" }), h("th", { text:"Ingrédient" }), h("th", { text:"Quantité" }),
-            h("th", { text:"Unité" }), h("th", { text:"Recettes" })
-          )),
-          tbody
-        )
-      ));
     }
     main.append(ingCard);
 
@@ -1614,25 +1646,19 @@
     )));
     main.append(byRecipe);
 
-    const unused = state.recipes.filter(r => r.type === "repas" && !stats[r.id]);
-    if (unused.length) {
-      main.append(h("div", { class:"card" },
-        h("h3", { text:"Recettes non utilisées cette semaine" }),
-        h("p", { class:"muted", text: unused.map(r => r.name).join(" · ") })
-      ));
-    }
-
     const days = h("div", { class:"card" }, h("h3", { text:"Jour par jour" }));
     DAYS.forEach((name, i) => {
       const d = new Date(mon); d.setDate(mon.getDate() + i);
-      const parts = MEALS.map(m => {
-        const v = week[`${i}-${m.key}`];
-        const r = v && recipeById(v.r);
-        return `${m.label} : ${r ? r.name : "—"}`;
-      });
-      days.append(h("div", { class:"item" },
-        h("strong", { text:`${name} ${fmt(d)}` }),
-        h("span", { class:"muted", text: parts.join("   ·   ") })
+      const aujourdhui = d.toDateString() === new Date().toDateString();
+      days.append(h("div", { class:"jour" + (aujourdhui ? " today" : "") },
+        h("div", { class:"jour-titre" }, h("strong", { text:name }), h("span", { class:"muted", text:fmt(d) })),
+        MEALS.map(m => {
+          const v = week[`${i}-${m.key}`];
+          const r = v && recipeById(v.r);
+          return h("div", { class:"jour-repas" },
+            h("span", { class:"muted jour-lbl", text:m.label }),
+            h("span", { class:r ? "" : "muted", text: r ? r.name : "Rien de planifié" }));
+        })
       ));
     });
     main.append(days);
