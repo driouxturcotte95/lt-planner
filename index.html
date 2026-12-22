@@ -64,9 +64,14 @@
   .filters { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px; }
   .fchip { padding:4px 10px; border-radius:999px; font-size:.85rem; }
   .fchip.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
-  .lrow { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
-  .lrow input { flex:1; }
-  .lrow select { width:auto; flex:0 0 auto; }
+  .lrow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 0; border-bottom:0.5px solid var(--line); }
+  .lrow input { flex:1 1 180px; min-width:0; }
+  .lrow select { flex:0 1 auto; width:auto; min-width:150px; }
+  .lrow .muted { white-space:nowrap; font-size:.8rem; }
+  .lrow button { flex:0 0 auto; }
+  .addrow { margin:10px 0 14px; }
+  .addrow > input { flex:1 1 220px; min-width:0; }
+  .addrow > button { flex:0 0 auto; }
   .fpanel { width:100%; display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--card); }
   .fgroup { display:flex; align-items:center; justify-content:space-between; gap:10px; }
   .fgroup > span { font-size:.85rem; color:var(--muted); }
@@ -210,6 +215,15 @@
   .fiche h3 { margin:10px 0 4px; font-size:1.25rem; }
   .fiche-actions { margin-top:18px; }
   .fab { position:fixed; right:16px; bottom:16px; z-index:5; border-radius:999px; padding:12px 18px; }
+  /* Flèches plus visibles (sur téléphone) */
+  .wk-nav { border:1.5px solid var(--muted); background:var(--soft); color:var(--ink); font-size:1.6rem; font-weight:700; width:44px; height:44px; }
+  .wk-nav:hover { border-color:var(--accent); color:var(--accent); }
+  .mvb { border:1.5px solid var(--muted); background:var(--soft); color:var(--ink); font-size:1.05rem; font-weight:700; min-width:36px; padding:4px 8px; }
+  .chip-x { color:var(--ink); font-size:1rem; font-weight:700; padding:0 6px; }
+  .tabs button { color:var(--ink); }
+  .retour { display:inline-flex; align-items:center; gap:6px; padding:6px 14px 6px 8px; border-radius:999px; font-size:.95rem; font-weight:500; color:var(--accent); border-color:var(--accent); margin:0 0 8px; }
+  .retour:hover { background:var(--soft); }
+  .retour-ico { font-size:1.4rem; line-height:1; font-weight:700; }
 </style>
 </head>
 <body>
@@ -1384,7 +1398,7 @@
     const link = r.link ? h("a", { class:"ext", href:r.link, target:"_blank", rel:"noopener noreferrer" }, "Ouvrir la recette ↗") : null;
     const meta = [portionsTxt(r.portions), r.minutes ? r.minutes + " min" : "", r.faite ? "Faite" : "Jamais faite"].filter(Boolean).join(" · ");
     return h("div", { class:"fiche" },
-      h("button", { class:"linkname", onclick:() => { recipeOpenId = null; render(); window.scrollTo(0, 0); } }, "‹ Retour aux recettes"),
+      h("button", { class:"retour", onclick:() => { recipeOpenId = null; render(); window.scrollTo(0, 0); } }, h("span", { class:"retour-ico", "aria-hidden":"true", text:"‹" }), "Retour aux recettes"),
       h("h3", { text:r.name }),
       h("div", { class:"muted", text:meta }),
       tags, link, scaleBar, ingr, instr,
@@ -1687,7 +1701,7 @@
         if (labelExists(nom)) { flash("Cette étiquette existe déjà"); return; }
         addLabelTo(nom, g);
       } }, "Ajouter");
-      card.append(h("div", { class:"row", style:"margin:6px 0 10px" }, newI, addBtn));
+      card.append(h("div", { class:"row addrow" }, newI, addBtn));
     });
     return card;
   }
