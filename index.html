@@ -237,6 +237,7 @@
   .jour-repas { display:grid; grid-template-columns:64px 1fr; gap:8px; align-items:baseline; padding:3px 0; }
   .jour-lbl { font-size:.85rem; }
   .ing-recette { margin:16px 0 6px; font-size:1rem; font-weight:600; color:var(--ink); }
+.seg { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 12px; }
 </style>
 </head>
 <body>
@@ -572,6 +573,7 @@
   let neverMadeOnly = false;   // filtre « Jamais faites »
   let filtersOpen = false;     // panneau « Filtres » ouvert ou fermé
   let recipeOpenId = null;     // recette affichée en pleine page (fiche)
+  let vueRecettes = "mes";      // mes | partage : recettes de ce foyer ou de la famille (lecture seule)
   const doneIngs = new Set();  // ingrédients cochés (en mémoire, comme les étapes)
   const COULEUR_GROUPE = { "Type de repas":"#878787", "Régime":"#1D9E75", "Temps":"#7F77DD", "Méthode":"#D85A30", "Autre":"#B3B3B3" };
   let recipeType = "repas";    // type de la section affichée : repas | dessert | sauce
@@ -590,6 +592,11 @@
     state = normalize(obj);
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     render();
+  };
+
+  // Le module Firebase appelle cette fonction quand les recettes de la famille changent
+  window.__partageChange = () => {
+    if (!editingId && !formOpen && ["recettes", "desserts", "sauces"].includes(view)) render();
   };
 
   function readDraft() {
@@ -649,6 +656,30 @@
     return sections;
   }
   function recipeById(id) { return state.recipes.find(r => r.id === id); }
+  // Liste affichée : mes recettes, ou celles de la famille (lecture seule)
+  function recettesVisibles() {
+    return vueRecettes === "partage" && window.__partage ? window.__partage : state.recipes;
+  }
+  function estPartagee() { return recettesVisibles() !== state.recipes; }
+  // Copie une recette de la famille dans ce foyer : copie indépendante, sans lien avec l'originale
+  function copierRecette(source) {
+    const copie = JSON.parse(JSON.stringify(source));
+    copie.id = uid();
+    copie.faite = false;
+    const groupes = window.__partageEtiquettes || [];
+    (copie.tags || []).forEach(nom => {
+      if (!labelExists(nom)) {
+        const trouvee = groupes.find(l => l.nom === nom);
+        state.labels.push({ nom, groupe: trouvee ? trouvee.groupe : "Autre" });
+      }
+    });
+    state.recipes.push(copie);
+    vueRecettes = "mes";
+    recipeOpenId = copie.id;
+    save();
+    render();
+    flash("Recette copiée dans votre foyer");
+  }
   function portionsTxt(n) { return n + (n > 1 ? " portions" : " portion"); }
   function labelsSorted() {
     return [...state.labels].sort((a, b) =>
@@ -1222,7 +1253,7 @@
   // Remplit la liste des recettes selon la recherche, les étiquettes et le tri
   function fillRecipeList(box) {
     box.textContent = "";
-    const typed = state.recipes.filter(r => r.type === recipeType);
+    const typed = recettesVisibles().filter(r => r.type === recipeType);
     if (!typed.length) {
       box.append(h("p", { class:"muted", text:"Aucune recette dans cette section pour l'instant." }));
       return;
@@ -1423,13 +1454,16 @@
       : null;
     const tags = r.tags.length ? h("div", { class:"chips" }, r.tags.map(t => h("span", { class:"chip", text:t }))) : null;
     const link = r.link ? h("a", { class:"ext", href:r.link, target:"_blank", rel:"noopener noreferrer" }, "Ouvrir la recette ↗") : null;
-    const meta = [portionsTxt(r.portions), r.minutes ? r.minutes + " min" : "", r.faite ? "Faite" : "Jamais faite"].filter(Boolean).join(" · ");
+    const partagee = estPartagee();
+    const statut = partagee ? "Recette de la famille (lecture seule)" : (r.faite ? "Faite" : "Jamais faite");
+    const meta = [portionsTxt(r.portions), r.minutes ? r.minutes + " min" : "", statut].filter(Boolean).join(" · ");
     return h("div", { class:"fiche" },
       h("button", { class:"retour", onclick:() => { recipeOpenId = null; render(); window.scrollTo(0, 0); } }, h("span", { class:"retour-ico", "aria-hidden":"true", text:"‹" }), "Retour aux recettes"),
       h("h3", { text:r.name }),
       h("div", { class:"muted", text:meta }),
+      partagee ? h("div", { class:"item-actions" }, h("button", { class:"primary", onclick:() => copierRecette(r) }, "Copier dans mon foyer")) : null,
       tags, link, scaleBar, ingr, instr,
-      h("div", { class:"item-actions fiche-actions" },
+      partagee ? null : h("div", { class:"item-actions fiche-actions" },
         h("button", { class:"primary", onclick:() => { editingId = r.id; draft = null; recipeOpenId = null; render(); window.scrollTo(0, 0); } }, "Modifier"),
         h("button", { onclick:() => { r.faite = !r.faite; save(); render(); } }, r.faite ? "Marquer à faire" : "Marquer faite"),
         h("button", { title:"Créer une copie de cette recette", onclick:() => duplicateRecipe(r) }, "Dupliquer"),
@@ -1440,7 +1474,7 @@
 
   function recipeListSection() {
     if (recipeOpenId) {
-      const ouverte = recipeById(recipeOpenId);
+      const ouverte = recettesVisibles().find(r => r.id === recipeOpenId);
       if (ouverte && ouverte.type === recipeType) return ficheRecette(ouverte);
       recipeOpenId = null;
     }
@@ -1462,7 +1496,7 @@
     // Un seul bouton « Filtres » ; le panneau montre un menu par groupe, pas toutes les étiquettes
     const drawFilters = () => {
       filterBox.textContent = "";
-      const used = labelsSorted().filter(l => state.recipes.some(r => r.type === recipeType && r.tags.includes(l.nom)));
+      const used = labelsSorted().filter(l => recettesVisibles().some(r => r.type === recipeType && r.tags.includes(l.nom)));
       const actifs = recipeFilter.size + (neverMadeOnly ? 1 : 0);
       const bouton = h("button", { class:"fchip" + (actifs ? " on" : ""), "aria-expanded":String(filtersOpen),
         text: "Filtres" + (actifs ? ` (${actifs})` : "") });
@@ -1512,7 +1546,7 @@
     drawFilters();
     fillRecipeList(listBox);
 
-    const typedAll = state.recipes.filter(r => r.type === recipeType);
+    const typedAll = recettesVisibles().filter(r => r.type === recipeType);
     const nonFaites = typedAll.filter(r => !r.faite).length;
     const resume = `${typedAll.length} recette${typedAll.length > 1 ? "s" : ""} · ${nonFaites} jamais faite${nonFaites > 1 ? "s" : ""}`;
     wrap.append(
@@ -1555,9 +1589,21 @@
     }
 
     main.append(h("h2", { text: RECIPE_TYPES.find(t => t.id === type).title }));
+    if (window.__peutLire && !editing && !formOpen && !recipeOpenId) {
+      const nFamille = (window.__partage || []).filter(r => r.type === type).length;
+      const bascule = (cle, texte) => h("button", {
+        class: vueRecettes === cle ? "primary" : "",
+        "aria-pressed": String(vueRecettes === cle),
+        text: texte,
+        onclick: () => { vueRecettes = cle; recipeOpenId = null; recipeFilter.clear(); neverMadeOnly = false; render(); }
+      });
+      main.append(h("div", { class:"seg" },
+        bascule("mes", "Mes recettes"),
+        bascule("partage", `Recettes de la famille (${nFamille})`)));
+    }
     if (editing || formOpen) {
       main.append(recipeForm(editing));
-    } else if (!recipeOpenId) {
+    } else if (!recipeOpenId && vueRecettes === "mes") {
       main.append(h("div", { style:"margin-bottom:16px" },
         h("button", { class:"primary fab", onclick:() => { formOpen = true; render(); } }, "+ Recette")));
     }
@@ -1843,7 +1889,7 @@
       reglages: renderReglages
     };
     views[view]();
-    main.append(h("p", { class:"foot", text:"Données enregistrées sur cet appareil seulement. Pensez à faire une sauvegarde dans Réglages." }));
+    main.append(h("p", { class:"foot", text:"Données synchronisées avec votre foyer. Pensez à faire une sauvegarde dans Réglages." }));
   }
 
   document.querySelectorAll("nav button[data-view]").forEach(b =>
@@ -1884,7 +1930,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, doc, setDoc, onSnapshot }
+import { initializeFirestore, persistentLocalCache, doc, collection, setDoc, deleteDoc, onSnapshot }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -1901,12 +1947,23 @@ const auth = getAuth(app);
 // Cache local : l'app reste utilisable hors ligne et se resynchronise au retour du réseau
 const db = initializeFirestore(app, { localCache: persistentLocalCache() });
 
-// Un seul document partagé pour le foyer (les recettes, le planificateur et les réglages)
-const FOYER = "mon-foyer";
-const ref = doc(db, "foyers", FOYER, "data", "main");
+// Chaque compte a son foyer. « lit » : foyer dont on peut lire les recettes (lecture seule).
+const COMPTES = {
+  "sdDB781hsefdY4wXwhiMtEomwYe2": { foyer: "mon-foyer" },
+  "bN5vvfN977NGhDEtMmyoLIiOb9F3": { foyer: "mon-foyer" },
+  "zErLpOStAwap3VuMPVnJieJSXRI3": { foyer: "foyer-soeur", lit: "mon-foyer" }
+};
 
 const $ = (id) => document.getElementById(id);
-let unsubscribe = null;
+let mainRef = null;        // foyers/{foyer}/data/main : plans, achats, réglages, étiquettes
+let etiqRef = null;        // foyers/{foyer}/data/etiquettes : copie des étiquettes, lisible par les lecteurs
+let recettesCol = null;    // foyers/{foyer}/recettes : une recette par document
+let desabonner = [];
+let principalSnap = null;
+let recettesSnap = null;
+let pret = false;          // vrai après la première réception des données distantes
+let envoyees = new Map();  // id -> dernière version envoyée (on n'écrit que les changements)
+let dernierLabels = null;
 let lastJson = null;
 
 function showLogin(msg, formVisible) {
@@ -1921,42 +1978,133 @@ function showApp() {
   $("nav").hidden = false;
   $("main").hidden = false;
 }
+function erreurAcces(err) {
+  showLogin("Erreur d'accès aux données : " + err.message, false);
+}
 
 // Appelé par save() dans le script principal
 window.__cloudSave = (st) => {
-  if (!auth.currentUser) return;
-  const json = JSON.stringify(st);
-  lastJson = json;
-  setDoc(ref, { json, maj: new Date().toISOString() })
+  if (!auth.currentUser || !pret || !mainRef) return;
+  const { recipes, ...reste } = st;
+  lastJson = JSON.stringify({ ...reste, recipes });
+  const maj = new Date().toISOString();
+  setDoc(mainRef, { json: JSON.stringify(reste), maj }, { merge: true })
     .catch((err) => console.error("Sauvegarde distante impossible :", err));
+  const labels = JSON.stringify(st.labels || []);
+  if (labels !== dernierLabels) {
+    dernierLabels = labels;
+    setDoc(etiqRef, { json: labels, maj }, { merge: true })
+      .catch((err) => console.error("Étiquettes non sauvegardées :", err));
+  }
+  // Recettes : une écriture par recette modifiée, suppression des recettes retirées
+  const presentes = new Set();
+  recipes.forEach((r, i) => {
+    const id = String(r.id);
+    presentes.add(id);
+    const payload = { json: JSON.stringify(r), ordre: i };
+    const contenu = JSON.stringify(payload);
+    if (envoyees.get(id) === contenu) return;
+    envoyees.set(id, contenu);
+    setDoc(doc(recettesCol, id), payload)
+      .catch((err) => console.error("Recette non sauvegardée :", err));
+  });
+  for (const id of [...envoyees.keys()]) {
+    if (!presentes.has(id)) {
+      envoyees.delete(id);
+      deleteDoc(doc(recettesCol, id))
+        .catch((err) => console.error("Suppression impossible :", err));
+    }
+  }
 };
+
+// Reconstruit l'état à partir du document principal et des recettes, puis l'affiche
+function appliquerDistant() {
+  if (!principalSnap || !recettesSnap) return;
+  const serveur = !principalSnap.metadata.fromCache && !recettesSnap.metadata.fromCache;
+  // Hors ligne sans données en cache : on n'écrit rien tant que le serveur n'a pas répondu
+  if (!serveur && !principalSnap.exists()) { showApp(); return; }
+
+  const liste = recettesSnap.docs
+    .map((d) => ({ id: d.id, ordre: d.data().ordre || 0, contenu: d.data().json }))
+    .sort((a, b) => a.ordre - b.ordre);
+  const base = principalSnap.exists() ? JSON.parse(principalSnap.data().json) : {};
+  const recipes = liste.map((x) => JSON.parse(x.contenu));
+  const legacy = Array.isArray(base.recipes) && base.recipes.length > 0;
+
+  // Hors ligne, les recettes en cache peuvent être incomplètes : on garde l'état local
+  if (!serveur && !recipes.length && legacy) { showApp(); return; }
+
+  envoyees = new Map(liste.map((x) => [x.id, JSON.stringify({ json: x.contenu, ordre: x.ordre })]));
+  pret = true;
+
+  if (!principalSnap.exists() && !recipes.length) {
+    // Premier démarrage du foyer : on envoie les données de cet appareil
+    window.__cloudSave(window.__getState());
+  } else if (serveur && !recipes.length && legacy) {
+    // Migration : l'ancien format gardait les recettes dans le document principal
+    if (!principalSnap.data().sauvegardeAvantMigration) {
+      setDoc(mainRef, { sauvegardeAvantMigration: principalSnap.data().json }, { merge: true })
+        .catch((err) => console.error("Sauvegarde de migration impossible :", err));
+    }
+    window.__applyRemote(base);
+    window.__cloudSave(window.__getState());
+  } else {
+    const obj = { ...base, recipes };
+    const signature = JSON.stringify(obj);
+    if (signature !== lastJson) {
+      lastJson = signature;
+      window.__applyRemote(obj);
+    }
+  }
+  showApp();
+}
+
+// Recettes et étiquettes d'un autre foyer, en lecture seule
+function ecouterFamille(foyer) {
+  window.__peutLire = true;
+  window.__partage = [];
+  desabonner.push(onSnapshot(collection(db, "foyers", foyer, "recettes"), (snap) => {
+    window.__partage = snap.docs
+      .map((d) => ({ ordre: d.data().ordre || 0, r: JSON.parse(d.data().json) }))
+      .sort((a, b) => a.ordre - b.ordre)
+      .map((x) => x.r);
+    if (window.__partageChange) window.__partageChange();
+  }, (err) => console.error("Recettes de la famille indisponibles :", err.message)));
+  desabonner.push(onSnapshot(doc(db, "foyers", foyer, "data", "etiquettes"), (snap) => {
+    window.__partageEtiquettes = snap.exists() ? JSON.parse(snap.data().json) : [];
+    if (window.__partageChange) window.__partageChange();
+  }, (err) => console.error("Étiquettes de la famille indisponibles :", err.message)));
+}
 
 onAuthStateChanged(auth, (user) => {
   $("logout").hidden = !user;
-  if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+  desabonner.forEach((f) => f());
+  desabonner = [];
+  pret = false;
+  principalSnap = null;
+  recettesSnap = null;
+  envoyees = new Map();
+  dernierLabels = null;
+  lastJson = null;
+  window.__peutLire = false;
+  window.__partage = null;
+  window.__partageEtiquettes = null;
   if (!user) {
     showLogin("", true);
     return;
   }
+  const compte = COMPTES[user.uid];
+  if (!compte) {
+    showLogin("Ce compte n'a pas accès à cette app.", false);
+    return;
+  }
+  mainRef = doc(db, "foyers", compte.foyer, "data", "main");
+  etiqRef = doc(db, "foyers", compte.foyer, "data", "etiquettes");
+  recettesCol = collection(db, "foyers", compte.foyer, "recettes");
   showLogin("Chargement de vos recettes…", false);
-  unsubscribe = onSnapshot(ref, (snap) => {
-    if (!snap.exists()) {
-      // Réponse venant seulement du cache local (hors ligne) : on ne crée rien tant que le serveur n'a pas répondu
-      if (snap.metadata.fromCache) { showApp(); return; }
-      // Premier démarrage du foyer : on envoie les données de cet appareil
-      window.__cloudSave(window.__getState());
-      showApp();
-      return;
-    }
-    const json = snap.data().json;
-    if (json !== lastJson) {
-      lastJson = json;
-      window.__applyRemote(JSON.parse(json));
-    }
-    showApp();
-  }, (err) => {
-    showLogin("Erreur d'accès aux données : " + err.message, false);
-  });
+  desabonner.push(onSnapshot(mainRef, (snap) => { principalSnap = snap; appliquerDistant(); }, erreurAcces));
+  desabonner.push(onSnapshot(recettesCol, (snap) => { recettesSnap = snap; appliquerDistant(); }, erreurAcces));
+  if (compte.lit) ecouterFamille(compte.lit);
 });
 
 function messageConnexion(code) {
